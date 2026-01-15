@@ -12,6 +12,10 @@ pub fn ir_to_mr(ir: &chiptool::ir::IR) -> Result<Mr> {
         .blocks
         .iter()
         .map(|(name, block)| Ok((name.clone(), cr::Block::convert(&ir, &(name, block))?)))
+        .filter(|res| match res {
+            Ok((_, block)) => !block.registers.is_empty(), // Filter out empty blocks
+            Err(_) => true,
+        })
         .collect::<Result<BTreeMap<_, _>>>()?;
 
     Ok(Mr { blocks })

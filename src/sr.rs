@@ -1,4 +1,5 @@
 pub mod serialized;
+pub mod structured;
 
 use std::collections::BTreeMap;
 

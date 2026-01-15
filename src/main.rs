@@ -33,7 +33,7 @@ fn main() -> Result<()> {
     let devices = devices
         .iter()
         .map(|(name, mr)| {
-            let sr = sr::Sr::new(&mut sr::serialized::SerializedSimilarity, mr)?;
+            let sr = sr::Sr::new(&mut sr::structured::StrictHALSimilarity, mr)?;
             Ok((name, sr))
         })
         .collect::<Result<BTreeMap<_, _>>>()?;
