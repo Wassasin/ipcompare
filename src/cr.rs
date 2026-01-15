@@ -1,22 +1,29 @@
 //! Comparison Representation (CR)
 
 use chiptool::ir::{self};
+use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
 use thiserror::Error;
 
-#[derive(Debug)]
+#[derive(Debug, Serialize)]
 pub struct Block {
+    #[serde(rename = "n")]
     pub name: String,
     /// Mapping from byte offset to register.
+    #[serde(rename = "rs")]
     pub registers: BTreeSet<Register>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Serialize, Clone, PartialEq, Eq)]
 pub struct Register {
+    #[serde(rename = "n")]
     pub name: String,
+    #[serde(rename = "o")]
     pub byte_offset: u32,
+    #[serde(rename = "s")]
     pub bit_size: u32,
     /// Mapping from bit offset to field.
+    #[serde(rename = "fs")]
     pub field_set: BTreeMap<u32, Field>,
 }
 
@@ -42,9 +49,11 @@ impl Ord for Register {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Serialize, Clone, PartialEq, Eq)]
 pub struct Field {
+    #[serde(rename = "n")]
     pub name: String,
+    #[serde(rename = "s")]
     pub bit_size: u32,
     // TODO values.
 }
@@ -80,8 +89,6 @@ pub enum Error {
     Unimplemented,
     #[error("Chiptool generated inconsistent Intermediate Representation")]
     ChiptoolInconsistent,
-    #[error("Data tree resulted in address being overwritten")]
-    Overwritten,
 }
 
 fn extend_block(

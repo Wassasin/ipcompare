@@ -1,13 +1,13 @@
 mod cr;
-
-use std::{fs::File, io::Read};
+mod mr;
+mod sr;
 
 use anyhow::{Context, Result};
+use itertools::Itertools;
+use std::{collections::BTreeMap, fs::File, io::Read, path::Path};
 use svd_parser::ValidateLevel;
 
-use crate::cr::{Block, TryFromChiptool};
-
-fn load_svd(path: &str) -> Result<svd_parser::svd::Device> {
+fn load_svd(path: impl AsRef<Path>) -> Result<svd_parser::svd::Device> {
     let xml = &mut String::new();
     File::open(path)
         .context("Cannot open the SVD file")?
@@ -22,12 +22,39 @@ fn load_svd(path: &str) -> Result<svd_parser::svd::Device> {
 }
 
 fn main() -> Result<()> {
-    let mcxa256 = chiptool::svd2ir::convert_svd(&load_svd("data/MCXA256.xml")?)?;
-    // let mcxa577 = chiptool::svd2ir::convert_svd(&load_svd("data/MCXA577.xml")?)?;
+    let devices = std::fs::read_dir("data")?
+        .map(|entry| {
+            let entry = entry?;
+            let mr = mr::ir_to_mr(&chiptool::svd2ir::convert_svd(&load_svd(entry.path())?)?)?;
+            Ok((entry.file_name().to_string_lossy().to_string(), mr))
+        })
+        .collect::<Result<BTreeMap<_, _>>>()?;
 
-    for (name, block) in mcxa256.blocks.iter() {
-        let res = Block::convert(&mcxa256, &(name, block))?;
-        println!("{} {:#?}", name, res);
+    let devices = devices
+        .iter()
+        .map(|(name, mr)| {
+            let sr = sr::Sr::new(&mut sr::serialized::SerializedSimilarity, mr)?;
+            Ok((name, sr))
+        })
+        .collect::<Result<BTreeMap<_, _>>>()?;
+
+    println!("Data prepared");
+
+    let criteria = sr::Criteria {
+        similarity_threshold: 0.6,
+    };
+    for (x, y) in devices.iter().tuple_combinations() {
+        let (_x_name, x_sr) = x;
+        let (_y_name, y_sr) = y;
+
+        let mut similarity = x_sr.compute_similar(y_sr, &criteria)?;
+        println!("Similarities computed");
+
+        similarity.sort_by_key(|(_, _, s)| (s * 1000.0) as u32);
+
+        for (a, b, s) in similarity {
+            println!("{} {} {}", a, b, s);
+        }
     }
 
     Ok(())
