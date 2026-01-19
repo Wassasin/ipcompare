@@ -11,6 +11,9 @@ pub fn ir_to_mr(ir: &chiptool::ir::IR) -> Result<Mr> {
     let blocks = ir
         .blocks
         .iter()
+        .filter(|(name, _)| {
+            !["nvic::Nvic", "sau::Sau", "scb::Scb", "scn_scb::ScnScb"].contains(&name.as_str())
+        })
         .map(|(name, block)| Ok((name.clone(), cr::Block::convert(&ir, &(name, block))?)))
         .filter(|res| match res {
             Ok((_, block)) => !block.registers.is_empty(), // Filter out empty blocks

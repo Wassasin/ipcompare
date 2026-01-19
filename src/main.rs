@@ -33,7 +33,9 @@ fn main() -> Result<()> {
     let devices = devices
         .iter()
         .map(|(name, mr)| {
-            let sr = sr::Sr::new(&mut sr::structured::StrictHALSimilarity, mr)?;
+            // let mut engine = sr::structured::StrictHALSimilarity;
+            let mut engine = sr::serialized::SerializedSimilarity;
+            let sr = sr::Sr::new(&mut engine, mr)?;
             Ok((name, sr))
         })
         .collect::<Result<BTreeMap<_, _>>>()?;
@@ -41,19 +43,21 @@ fn main() -> Result<()> {
     println!("Data prepared");
 
     let criteria = sr::Criteria {
-        similarity_threshold: 0.6,
+        similarity_threshold: 0.8,
     };
+
     for (x, y) in devices.iter().tuple_combinations() {
-        let (_x_name, x_sr) = x;
-        let (_y_name, y_sr) = y;
+        let (x_name, x_sr) = x;
+        let (y_name, y_sr) = y;
 
         let mut similarity = x_sr.compute_similar(y_sr, &criteria)?;
-        println!("Similarities computed");
+        println!("");
+        println!("# {x_name} vs {y_name}");
 
         similarity.sort_by_key(|(_, _, s)| (s * 1000.0) as u32);
 
         for (a, b, s) in similarity {
-            println!("{} {} {}", a, b, s);
+            println!("{}:{} {}:{} {}", x_name, a, y_name, b, s);
         }
     }
 

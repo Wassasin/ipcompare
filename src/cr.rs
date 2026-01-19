@@ -49,13 +49,14 @@ impl Ord for Register {
     }
 }
 
-#[derive(Debug, Serialize, Clone, PartialEq, Eq)]
+#[derive(Debug, Serialize, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Field {
     #[serde(rename = "n")]
     pub name: String,
     #[serde(rename = "s")]
     pub bit_size: u32,
-    // TODO values.
+    #[serde(rename = "vs")]
+    pub values: BTreeSet<String>,
 }
 
 pub trait TryFromChiptool<T>
@@ -146,6 +147,47 @@ impl TryFromChiptool<(&str, &ir::Block)> for Block {
     }
 }
 
+// fn extend_fieldset(
+//     ctx: &ir::IR,
+//     register_name: &str,
+//     bit_offset: u32,
+//     output: &mut BTreeSet<Field>,
+// ) -> Result<(), Error> {
+//     let fieldset = ctx
+//         .fieldsets
+//         .get(register_name)
+//         .ok_or(Error::ChiptoolInconsistent)?;
+
+//     if let Some(register_name) = fieldset.extends.as_ref() {
+//         extend_fieldset(ctx, &register_name, bit_offset, output)?;
+//     }
+
+//     for item in fieldset.fields.iter() {
+//         extract_field(ctx, item, bit_offset, output)?;
+//     }
+//     Ok(())
+// }
+
+// fn extract_field(
+//     ctx: &ir::IR,
+//     item: &ir::Field,
+//     bit_offset: u32,
+//     output: &mut BTreeSet<Field>,
+// ) -> Result<(), Error> {
+//     let bit_offset = item.bit_offset.uncurse()? + bit_offset;
+
+//     match &item.enumm {
+//         ir::BlockItemInner::Block(inner) => {
+//             extend_block(ctx, &inner.block, byte_offset, output)?;
+//         }
+//         ir::BlockItemInner::Register(_) => {
+//             // Note: overlapping registers are explicitly allowed here.
+//             output.insert(Register::convert(ctx, &(byte_offset, &item))?);
+//         }
+//     };
+//     Ok(())
+// }
+
 impl TryFromChiptool<(u32, &ir::BlockItem)> for Register {
     fn convert(ctx: &ir::IR, (byte_offset, value): &(u32, &ir::BlockItem)) -> Result<Self, Error> {
         match value.inner {
@@ -182,10 +224,18 @@ impl TryFromChiptool<(u32, &ir::BlockItem)> for Register {
 }
 
 impl TryFromChiptool<ir::Field> for Field {
-    fn convert(_: &ir::IR, value: &ir::Field) -> Result<Self, Error> {
+    fn convert(ctx: &ir::IR, value: &ir::Field) -> Result<Self, Error> {
+        let values = if let Some(enumm) = &value.enumm {
+            let enumm = ctx.enums.get(enumm).ok_or(Error::ChiptoolInconsistent)?;
+            enumm.variants.iter().map(|v| v.name.clone()).collect()
+        } else {
+            BTreeSet::new()
+        };
+
         Ok(Self {
             name: value.name.clone(),
             bit_size: value.bit_size,
+            values,
         })
     }
 }

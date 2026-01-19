@@ -7,13 +7,13 @@ pub struct StrictHALSimilarity;
 
 impl Similarity for StrictHALSimilarity {
     // A list of registers
-    type PrecomputedState = BTreeMap<String, BTreeSet<String>>;
+    type PrecomputedState = BTreeMap<String, BTreeSet<cr::Field>>;
 
     fn precompute(&mut self, b: &cr::Block) -> Result<Self::PrecomputedState> {
         Ok(b.registers
             .iter()
             .map(|r| {
-                let fields = r.field_set.iter().map(|f| f.1.name.clone()).collect();
+                let fields = r.field_set.iter().map(|f| f.1.clone()).collect();
                 (r.name.clone(), fields)
             })
             .collect::<BTreeMap<_, _>>())
